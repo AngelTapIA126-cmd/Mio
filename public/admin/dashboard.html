@@ -470,9 +470,9 @@
     }
     grid.innerHTML = banners.map(b => `
       <div class="banner-card">
-        <img src="${getImageUrl(b.imagen)}" class="banner-img"/>
+        <img src="${escapeHtml(getImageUrl(b.imagen))}" class="banner-img"/>
         <div class="banner-info">
-          <span class="banner-titulo">${b.titulo || 'Sin titulo'}</span>
+          <span class="banner-titulo">${escapeHtml(b.titulo || 'Sin titulo')}</span>
           <button class="btn-eliminar-banner" onclick="eliminarBanner(${b.id})">Eliminar</button>
         </div>
       </div>
@@ -508,9 +508,9 @@
     document.getElementById('tbody-negocios').innerHTML = negocios.map(n => `
       <tr>
         <td>${n.id}</td>
-        <td>${n.nombre}</td>
-        <td>${n.tipo}</td>
-        <td>${n.telefono}</td>
+        <td>${escapeHtml(n.nombre)}</td>
+        <td>${escapeHtml(n.tipo)}</td>
+        <td>${escapeHtml(n.telefono)}</td>
         <td><span class="badge ${n.activo ? 'badge-activo' : 'badge-inactivo'}">${n.activo ? 'Activo' : 'Inactivo'}</span></td>
         <td>
           <button class="btn-toggle ${n.activo ? 'desactivar' : 'activar'}"
@@ -532,8 +532,8 @@
     document.getElementById('tbody-clientes').innerHTML = clientes.map(c => `
       <tr>
         <td>${c.id}</td>
-        <td>${c.nombres} ${c.apellidos}</td>
-        <td>${c.telefono}</td>
+        <td>${escapeHtml(c.nombres)} ${escapeHtml(c.apellidos)}</td>
+        <td>${escapeHtml(c.telefono)}</td>
         <td>${formatDate(c.created_at)}</td>
       </tr>
     `).join('');
@@ -544,8 +544,8 @@
     document.getElementById('tbody-pedidos').innerHTML = pedidos.map(p => `
       <tr>
         <td>#${String(p.id).padStart(6,'0')}</td>
-        <td>${p.cliente_nombre}</td>
-        <td>${p.negocio_nombre}</td>
+        <td>${escapeHtml(p.cliente_nombre)}</td>
+        <td>${escapeHtml(p.negocio_nombre)}</td>
         <td>$${parseFloat(p.total).toFixed(2)}</td>
         <td><span class="badge badge-${p.estado}">${p.estado}</span></td>
         <td>${formatDate(p.created_at)}</td>

@@ -197,10 +197,10 @@
     const perfil = await apiGet('/clientes/perfil');
 
     // Avatar con iniciales
-    const iniciales = (perfil.nombres[0] + perfil.apellidos[0]).toUpperCase();
+    const iniciales = escapeHtml((perfil.nombres[0] + perfil.apellidos[0]).toUpperCase());
     document.getElementById('perfil-header').innerHTML = `
       <div class="perfil-avatar">${iniciales}</div>
-      <div class="perfil-nombre">${perfil.nombres} ${perfil.apellidos}</div>
+      <div class="perfil-nombre">${escapeHtml(perfil.nombres)} ${escapeHtml(perfil.apellidos)}</div>
       <div class="perfil-since">Cliente desde ${formatDate(perfil.created_at)}</div>
     `;
 
@@ -213,7 +213,7 @@
         </div>
         <div class="info-content">
           <div class="info-label">Nombre completo</div>
-          <div class="info-valor">${perfil.nombres} ${perfil.apellidos}</div>
+          <div class="info-valor">${escapeHtml(perfil.nombres)} ${escapeHtml(perfil.apellidos)}</div>
         </div>
       </div>
 
@@ -225,7 +225,7 @@
         </div>
         <div class="info-content">
           <div class="info-label">Número de teléfono</div>
-          <div class="info-valor">${perfil.telefono}</div>
+          <div class="info-valor">${escapeHtml(perfil.telefono)}</div>
         </div>
       </div>
 

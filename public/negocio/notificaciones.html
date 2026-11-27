@@ -205,7 +205,7 @@
 
     list.innerHTML = ordenados.map(p => `
       <div class="pedido-card ${p.estado === 'pendiente' ? 'nuevo' : ''}">
-        <div class="pedido-nombre">${p.cliente_nombre} ${p.cliente_apellidos}</div>
+        <div class="pedido-nombre">${escapeHtml(p.cliente_nombre)} ${escapeHtml(p.cliente_apellidos)}</div>
         <div class="pedido-tiempo">${tiempoRelativo(p.created_at)} · ${p.tipo_entrega === 'recoger' ? 'Para recoger' : 'A domicilio'}</div>
         <span class="pedido-estado estado-${p.estado}">${estadoLabels[p.estado] || p.estado}</span><br/>
         <button class="btn-ver" style="margin-top:8px;" onclick="verPedido(${p.id}, '${p.estado}')">Ver pedido</button>

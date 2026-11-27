@@ -218,11 +218,11 @@
       ${pedido.items.map(item => `
         <div class="item-row">
           ${item.imagen
-            ? `<img src="${getImageUrl(item.imagen)}" class="item-img">`
+            ? `<img src="${escapeHtml(getImageUrl(item.imagen))}" class="item-img">`
             : `<div class="item-img-placeholder">🛒</div>`}
           <div class="item-info">
-            <span class="item-negocio">${pedido.negocio_nombre}</span>
-            <span class="item-nombre">${item.nombre}</span>
+            <span class="item-negocio">${escapeHtml(pedido.negocio_nombre)}</span>
+            <span class="item-nombre">${escapeHtml(item.nombre)}</span>
             <span class="item-desc">Cantidad: ${item.cantidad}</span>
           </div>
           <span class="item-precio">$${(item.precio_unitario * item.cantidad).toFixed(2)}</span>

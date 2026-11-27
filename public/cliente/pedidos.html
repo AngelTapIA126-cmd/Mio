@@ -160,7 +160,7 @@
       <div class="pedido-card" onclick="verSeguimiento(${p.id})">
         <span class="pedido-badge badge-${p.estado}">${estadoLabels[p.estado] || p.estado}</span>
         <div class="pedido-titulo">${p.estado === 'entregado' ? 'Entregado el ' + formatDate(p.updated_at) : 'Pedido #' + String(p.id).padStart(12, '0')}</div>
-        <div class="pedido-sub">${p.negocio_nombre} · $${parseFloat(p.total).toFixed(2)}</div>
+        <div class="pedido-sub">${escapeHtml(p.negocio_nombre)} · $${parseFloat(p.total).toFixed(2)}</div>
       </div>
     `).join('');
   }
