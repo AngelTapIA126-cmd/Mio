@@ -60,6 +60,48 @@
       gap: 12px;
       margin-top: 8px;
     }
+
+    .badge-entregado.devuelto { background: #e5e7eb; color: #374151; }
+
+    /* Formulario de devolución */
+    .form-titulo {
+      font-family: 'Poppins', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      color: #111;
+      margin-bottom: 12px;
+    }
+
+    .motivo-opcion {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #374151;
+      cursor: pointer;
+    }
+
+    .motivo-opcion:has(input:checked) { border-color: #16a34a; background: #f0fdf4; }
+
+    .comentario {
+      width: 100%;
+      min-height: 80px;
+      resize: vertical;
+      font-family: inherit;
+      margin-top: 4px;
+    }
+
+    /* Estado de la solicitud */
+    .dev-estado { font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+    .dev-estado.pendiente { color: #854d0e; }
+    .dev-estado.aceptada { color: #14532d; }
+    .dev-estado.rechazada { color: #991b1b; }
+    .dev-detalle { font-size: 13px; color: #6b7280; font-weight: 600; line-height: 1.5; }
   </style>
 </head>
 <body>
@@ -77,20 +119,40 @@
 
   <div class="content">
     <div class="entregado-card">
-      <span class="badge-entregado">
+      <span class="badge-entregado" id="badge-entregado">
         Entregado ›
       </span>
       <div class="entregado-titulo" id="titulo-entregado">Entregado</div>
       <div class="entregado-sub" id="sub-entregado">
         Tu pedido fue entregado en la dirección indicada.
       </div>
-      <div class="devolucion-nota">
-        (Puedes devolverlo en un lapso de 20 min)
+      <div class="devolucion-nota" id="devolucion-nota"></div>
+    </div>
+
+    <!-- Estado de la devolución (si ya se pidió) -->
+    <div class="entregado-card" id="devolucion-card" style="display:none">
+      <div class="dev-estado" id="dev-estado"></div>
+      <div class="dev-detalle" id="dev-detalle"></div>
+    </div>
+
+    <!-- Formulario para pedir la devolución -->
+    <div class="entregado-card" id="devolucion-form" style="display:none">
+      <div class="form-titulo">¿Por qué quieres devolver tu pedido?</div>
+      <label class="motivo-opcion"><input type="radio" name="motivo" value="incompleto"> Llegó incompleto</label>
+      <label class="motivo-opcion"><input type="radio" name="motivo" value="mal_estado"> Llegó en mal estado</label>
+      <label class="motivo-opcion"><input type="radio" name="motivo" value="equivocado"> Me llegó otro producto</label>
+      <label class="motivo-opcion"><input type="radio" name="motivo" value="otro"> Otro motivo</label>
+      <textarea class="input-field comentario" id="comentario" maxlength="500"
+        placeholder="Cuéntanos qué pasó (opcional, obligatorio si eliges 'Otro motivo')"></textarea>
+      <div class="error-msg" id="error-devolucion" style="display:none"></div>
+      <div class="btns-wrap" style="margin-top:14px">
+        <button class="btn btn-green" id="btn-enviar" onclick="enviarDevolucion()">Enviar solicitud</button>
+        <button class="btn btn-outline" onclick="mostrarFormulario(false)">Cancelar</button>
       </div>
     </div>
 
-    <div class="btns-wrap">
-      <button class="btn btn-green" onclick="devolver()">Devolver</button>
+    <div class="btns-wrap" id="btns-principales">
+      <button class="btn btn-green" id="btn-devolver" style="display:none" onclick="mostrarFormulario(true)">Devolver</button>
       <button class="btn btn-outline" onclick="window.location.href='/cliente/home.html'">Volver a comprar</button>
     </div>
   </div>
@@ -148,10 +210,107 @@
       'Tu pedido fue entregado en ' + pedidoData.direccion;
   }
 
-  function devolver() {
-    alert('Solicitud de devolución enviada. Un agente se comunicará contigo pronto.');
-    window.location.href = '/cliente/pedidos.html';
+  const LIMITE_SEGUNDOS = 20 * 60;
+  const MOTIVOS = {
+    incompleto: 'Llegó incompleto',
+    mal_estado: 'Llegó en mal estado',
+    equivocado: 'Me llegó otro producto',
+    otro: 'Otro motivo'
+  };
+  let limiteDevolucion = null; // hora (ms) en la que se acaba el plazo
+  let timer = null;
+
+  // Se consulta el pedido al servidor para saber si ya hay devolución y cuánto tiempo queda
+  async function cargarPedido() {
+    if (!pedidoData.id) return;
+    const p = await apiGet('/pedidos/' + pedidoData.id);
+    if (!p || p.error) return;
+
+    if (p.estado === 'devuelto') {
+      const badge = document.getElementById('badge-entregado');
+      badge.textContent = 'Devuelto';
+      badge.classList.add('devuelto');
+    }
+
+    if (p.devolucion_estado) {
+      mostrarEstadoDevolucion(p);
+      document.getElementById('btn-devolver').style.display = 'none';
+      document.getElementById('devolucion-nota').textContent = '';
+      clearInterval(timer);
+      return;
+    }
+
+    const restantes = LIMITE_SEGUNDOS - Number(p.segundos_desde_entrega);
+    if (p.estado === 'entregado' && p.segundos_desde_entrega !== null && restantes > 0) {
+      limiteDevolucion = Date.now() + restantes * 1000;
+      document.getElementById('btn-devolver').style.display = 'block';
+      actualizarPlazo();
+      clearInterval(timer);
+      timer = setInterval(actualizarPlazo, 1000);
+    } else {
+      document.getElementById('devolucion-nota').textContent = '(El plazo de 20 min para devolverlo ya terminó)';
+    }
   }
+
+  function actualizarPlazo() {
+    const seg = Math.max(0, Math.round((limiteDevolucion - Date.now()) / 1000));
+    const nota = document.getElementById('devolucion-nota');
+    if (seg <= 0) {
+      clearInterval(timer);
+      nota.textContent = '(El plazo de 20 min para devolverlo ya terminó)';
+      document.getElementById('btn-devolver').style.display = 'none';
+      mostrarFormulario(false);
+      return;
+    }
+    const m = Math.floor(seg / 60), s = String(seg % 60).padStart(2, '0');
+    nota.textContent = `(Puedes devolverlo durante ${m}:${s} min más)`;
+  }
+
+  function mostrarEstadoDevolucion(p) {
+    const textos = {
+      pendiente: 'Devolución en revisión',
+      aceptada: 'Devolución aceptada',
+      rechazada: 'Devolución rechazada'
+    };
+    const estado = document.getElementById('dev-estado');
+    estado.textContent = textos[p.devolucion_estado];
+    estado.className = 'dev-estado ' + p.devolucion_estado;
+
+    let detalle = 'Motivo: ' + escapeHtml(MOTIVOS[p.devolucion_motivo] || p.devolucion_motivo);
+    if (p.devolucion_comentario) detalle += '<br>Tu comentario: ' + escapeHtml(p.devolucion_comentario);
+    if (p.devolucion_estado === 'pendiente') detalle += '<br>El negocio revisará tu solicitud.';
+    if (p.devolucion_respuesta) detalle += '<br>Respuesta del negocio: ' + escapeHtml(p.devolucion_respuesta);
+    document.getElementById('dev-detalle').innerHTML = detalle;
+    document.getElementById('devolucion-card').style.display = 'block';
+  }
+
+  function mostrarFormulario(ver) {
+    document.getElementById('devolucion-form').style.display = ver ? 'block' : 'none';
+    document.getElementById('btns-principales').style.display = ver ? 'none' : 'flex';
+    hideError('error-devolucion');
+  }
+
+  async function enviarDevolucion() {
+    const motivo = document.querySelector('input[name="motivo"]:checked')?.value;
+    const comentario = document.getElementById('comentario').value.trim();
+    if (!motivo) return showError('error-devolucion', 'Elige un motivo');
+    if (motivo === 'otro' && !comentario) return showError('error-devolucion', 'Cuéntanos qué pasó con tu pedido');
+
+    const btn = document.getElementById('btn-enviar');
+    btn.disabled = true;
+    btn.textContent = 'Enviando...';
+    const res = await apiPost(`/pedidos/${pedidoData.id}/devolucion`, { motivo, comentario });
+    btn.disabled = false;
+    btn.textContent = 'Enviar solicitud';
+
+    if (!res.ok) return showError('error-devolucion', res.error || 'No se pudo enviar la solicitud');
+    mostrarFormulario(false);
+    await cargarPedido();
+  }
+
+  cargarPedido();
+  // Para ver cuando el negocio responda
+  setInterval(cargarPedido, 15000);
 </script>
 </body>
 </html>

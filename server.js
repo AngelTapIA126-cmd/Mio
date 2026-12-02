@@ -434,10 +434,18 @@ app.post('/api/pedidos', auth('cliente'), async (req, res) => {
   } catch (err) { errorServidor(res, err); }
 });
 
+// Datos de la devolución que se agregan a cada pedido (LEFT JOIN devoluciones d).
+// segundos_desde_entrega se calcula con la hora de MySQL para no depender del reloj del celular.
+const CAMPOS_DEVOLUCION = `d.id AS devolucion_id, d.estado AS devolucion_estado, d.motivo AS devolucion_motivo,
+  d.comentario AS devolucion_comentario, d.respuesta AS devolucion_respuesta,
+  TIMESTAMPDIFF(SECOND, p.entregado_at, NOW()) AS segundos_desde_entrega`;
+
 app.get('/api/pedidos/cliente', auth('cliente'), async (req, res) => {
   try {
     const rows = await query(
-      'SELECT p.*, n.nombre as negocio_nombre FROM pedidos p JOIN negocios n ON p.negocio_id = n.id WHERE p.cliente_id = ? ORDER BY p.created_at DESC',
+      `SELECT p.*, n.nombre as negocio_nombre, ${CAMPOS_DEVOLUCION}
+       FROM pedidos p JOIN negocios n ON p.negocio_id = n.id LEFT JOIN devoluciones d ON d.pedido_id = p.id
+       WHERE p.cliente_id = ? ORDER BY p.created_at DESC`,
       [req.user.id]
     );
     res.json(rows);
@@ -447,7 +455,9 @@ app.get('/api/pedidos/cliente', auth('cliente'), async (req, res) => {
 app.get('/api/pedidos/negocio', auth('negocio'), async (req, res) => {
   try {
     const rows = await query(
-      'SELECT p.*, c.nombres as cliente_nombre, c.apellidos as cliente_apellidos FROM pedidos p JOIN clientes c ON p.cliente_id = c.id WHERE p.negocio_id = ? ORDER BY p.created_at DESC',
+      `SELECT p.*, c.nombres as cliente_nombre, c.apellidos as cliente_apellidos, ${CAMPOS_DEVOLUCION}
+       FROM pedidos p JOIN clientes c ON p.cliente_id = c.id LEFT JOIN devoluciones d ON d.pedido_id = p.id
+       WHERE p.negocio_id = ? ORDER BY p.created_at DESC`,
       [req.user.id]
     );
     res.json(rows);
@@ -464,7 +474,9 @@ function esParticipante(user, pedido) {
 app.get('/api/pedidos/:id', auth('cliente', 'negocio', 'admin'), async (req, res) => {
   try {
     const rows = await query(
-      'SELECT p.*, c.nombres as cliente_nombre, c.apellidos as cliente_apellidos, n.nombre as negocio_nombre FROM pedidos p JOIN clientes c ON p.cliente_id = c.id JOIN negocios n ON p.negocio_id = n.id WHERE p.id = ?',
+      `SELECT p.*, c.nombres as cliente_nombre, c.apellidos as cliente_apellidos, n.nombre as negocio_nombre, ${CAMPOS_DEVOLUCION}
+       FROM pedidos p JOIN clientes c ON p.cliente_id = c.id JOIN negocios n ON p.negocio_id = n.id
+       LEFT JOIN devoluciones d ON d.pedido_id = p.id WHERE p.id = ?`,
       [req.params.id]
     );
     if (!rows.length || !esParticipante(req.user, rows[0]))
@@ -479,7 +491,8 @@ app.get('/api/pedidos/:id', auth('cliente', 'negocio', 'admin'), async (req, res
 
 const ESTADOS_PEDIDO = ['pendiente', 'recibido', 'buscando_repartidor', 'en_proceso',
   'en_camino', 'listo_recoger', 'entregado', 'cancelado'];
-const ESTADOS_FINALES = ['entregado', 'cancelado'];
+// 'devuelto' no está en ESTADOS_PEDIDO: solo se llega aceptando una devolución
+const ESTADOS_FINALES = ['entregado', 'cancelado', 'devuelto'];
 
 // Cliente: solo puede cancelar su propio pedido (en cualquier momento antes de entregarse).
 // Negocio: solo puede actualizar pedidos de su negocio.
@@ -496,7 +509,11 @@ app.put('/api/pedidos/:id/estado', auth('cliente', 'negocio'), async (req, res) 
       return res.status(403).json({ error: 'Solo puedes cancelar tu pedido' });
     if (ESTADOS_FINALES.includes(rows[0].estado))
       return res.status(400).json({ error: 'El pedido ya fue ' + rows[0].estado });
-    await query('UPDATE pedidos SET estado = ? WHERE id = ?', [estado, req.params.id]);
+    // La hora de entrega cuenta para el límite de 20 min de devolución
+    await query(
+      'UPDATE pedidos SET estado = ?, entregado_at = IF(? = \'entregado\', NOW(), entregado_at) WHERE id = ?',
+      [estado, estado, req.params.id]
+    );
     res.json({ ok: true });
   } catch (err) { errorServidor(res, err); }
 });
@@ -516,6 +533,79 @@ app.put('/api/pedidos/:id/repartidor', auth('negocio'), async (req, res) => {
       'UPDATE pedidos SET repartidor_asignado = 1, repartidor_asignado_at = NOW(), estado = ? WHERE id = ?',
       ['en_proceso', req.params.id]
     );
+    res.json({ ok: true });
+  } catch (err) { errorServidor(res, err); }
+});
+
+// ==================== DEVOLUCIONES ====================
+
+const MINUTOS_DEVOLUCION = 20;
+const MOTIVOS_DEVOLUCION = ['incompleto', 'mal_estado', 'equivocado', 'otro'];
+
+function textoOpcional(valor, max) {
+  const t = String(valor ?? '').trim();
+  return t ? t.slice(0, max) : null;
+}
+
+// El cliente pide la devolución de su pedido entregado (una sola vez, dentro de los 20 min)
+app.post('/api/pedidos/:id/devolucion', auth('cliente'), async (req, res) => {
+  const { motivo } = req.body;
+  const comentario = textoOpcional(req.body.comentario, 500);
+  if (!MOTIVOS_DEVOLUCION.includes(motivo))
+    return res.status(400).json({ error: 'Elige un motivo de devolución' });
+  if (motivo === 'otro' && !comentario)
+    return res.status(400).json({ error: 'Cuéntanos qué pasó con tu pedido' });
+  try {
+    const rows = await query(
+      'SELECT cliente_id, estado, TIMESTAMPDIFF(SECOND, entregado_at, NOW()) AS segundos FROM pedidos WHERE id = ?',
+      [req.params.id]
+    );
+    if (!rows.length || rows[0].cliente_id !== req.user.id)
+      return res.status(404).json({ error: 'Pedido no encontrado' });
+    const pedido = rows[0];
+    if (pedido.estado !== 'entregado')
+      return res.status(400).json({ error: 'Solo se pueden devolver pedidos entregados' });
+    if (pedido.segundos === null || pedido.segundos > MINUTOS_DEVOLUCION * 60)
+      return res.status(400).json({ error: `El tiempo para devolver este pedido (${MINUTOS_DEVOLUCION} min) ya terminó` });
+    const existe = await query('SELECT id FROM devoluciones WHERE pedido_id = ?', [req.params.id]);
+    if (existe.length)
+      return res.status(400).json({ error: 'Ya enviaste una solicitud de devolución para este pedido' });
+    await query(
+      'INSERT INTO devoluciones (pedido_id, motivo, comentario) VALUES (?,?,?)',
+      [req.params.id, motivo, comentario]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY')
+      return res.status(400).json({ error: 'Ya enviaste una solicitud de devolución para este pedido' });
+    errorServidor(res, err);
+  }
+});
+
+// El negocio ve las devoluciones en sus pedidos (GET /api/pedidos/negocio trae devolucion_*).
+// El negocio acepta o rechaza. Aceptar deja el pedido en 'devuelto'.
+app.put('/api/devoluciones/:id', auth('negocio'), async (req, res) => {
+  const { accion } = req.body;
+  if (!['aceptar', 'rechazar'].includes(accion))
+    return res.status(400).json({ error: 'Acción inválida' });
+  const respuesta = textoOpcional(req.body.respuesta, 500);
+  try {
+    const rows = await query(
+      'SELECT d.pedido_id, d.estado, p.negocio_id FROM devoluciones d JOIN pedidos p ON d.pedido_id = p.id WHERE d.id = ?',
+      [req.params.id]
+    );
+    if (!rows.length || rows[0].negocio_id !== req.user.id)
+      return res.status(404).json({ error: 'Devolución no encontrada' });
+    const nuevoEstado = accion === 'aceptar' ? 'aceptada' : 'rechazada';
+    // "AND estado = 'pendiente'" evita responder dos veces (p. ej. doble clic o dos pestañas)
+    const r = await query(
+      "UPDATE devoluciones SET estado = ?, respuesta = ?, respondida_at = NOW() WHERE id = ? AND estado = 'pendiente'",
+      [nuevoEstado, respuesta, req.params.id]
+    );
+    if (!r.affectedRows)
+      return res.status(400).json({ error: 'Esta devolución ya fue respondida' });
+    if (accion === 'aceptar')
+      await query("UPDATE pedidos SET estado = 'devuelto' WHERE id = ?", [rows[0].pedido_id]);
     res.json({ ok: true });
   } catch (err) { errorServidor(res, err); }
 });

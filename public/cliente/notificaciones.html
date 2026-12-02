@@ -119,8 +119,16 @@
     'en_camino': 'Pedido en camino',
     'listo_recoger': 'Pedido listo para recoger',
     'entregado': 'Pedido entregado',
-    'cancelado': 'Pedido cancelado'
+    'cancelado': 'Pedido cancelado',
+    'devuelto': 'Devolución aceptada'
   };
+
+  // Un pedido entregado con devolución pendiente/rechazada avisa eso en lugar de "entregado"
+  function tituloNotificacion(p) {
+    if (p.estado === 'entregado' && p.devolucion_estado === 'pendiente') return 'Devolución en revisión';
+    if (p.estado === 'entregado' && p.devolucion_estado === 'rechazada') return 'Devolución rechazada';
+    return estadoLabels[p.estado] || p.estado;
+  }
 
   function tiempoRelativo(fecha) {
     const diff = Math.floor((Date.now() - new Date(fecha)) / 1000);
@@ -152,7 +160,7 @@
     list.innerHTML = pedidos.map(p => `
       <div class="notif-card" onclick="verPedido(${p.id})">
         <div class="notif-tiempo">${tiempoRelativo(p.updated_at)}</div>
-        <div class="notif-titulo">${estadoLabels[p.estado] || p.estado}</div>
+        <div class="notif-titulo">${tituloNotificacion(p)}</div>
         <div class="notif-sub">${escapeHtml(p.negocio_nombre)} · $${parseFloat(p.total).toFixed(2)}</div>
         <button style="padding:7px 16px;background:#f3f4f6;border:none;border-radius:8px;font-family:'Nunito',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">
           Ver pedido

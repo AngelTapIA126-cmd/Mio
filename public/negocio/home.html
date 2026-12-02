@@ -234,7 +234,8 @@
   async function verificarPedidosPendientes() {
     try {
       const pedidos = await apiGet('/pedidos/negocio');
-      const pendientes = pedidos.filter(p => p.estado === 'pendiente').length;
+      // Pedidos nuevos + devoluciones por responder
+      const pendientes = pedidos.filter(p => p.estado === 'pendiente' || p.devolucion_estado === 'pendiente').length;
       const badge = document.getElementById('badge-pedidos');
       if (pendientes > 0) {
         badge.style.display = 'flex';

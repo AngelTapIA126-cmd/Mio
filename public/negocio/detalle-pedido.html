@@ -126,6 +126,23 @@
     .btn-aceptar:hover { background: #1d4ed8; }
     .btn-aceptar:active { transform: translateX(-50%) scale(0.97); }
     .btn-aceptar:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    /* Devolución */
+    .devolucion-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .devolucion-box.aceptada { background: #f0fdf4; border-color: #bbf7d0; }
+    .devolucion-box.rechazada { background: #f9fafb; border-color: #e5e7eb; }
+    .devolucion-titulo { font-size: 15px; font-weight: 800; color: #111; margin-bottom: 8px; }
+    .devolucion-dato { font-size: 13px; color: #374151; font-weight: 600; line-height: 1.5; }
+    .devolucion-respuesta { width: 100%; min-height: 70px; resize: vertical; font-family: inherit; margin-top: 10px; }
+    .devolucion-btns { display: flex; gap: 10px; margin-top: 10px; }
+    .devolucion-btns .btn { flex: 1; }
+    .btn-rechazar { background: #fff; color: #991b1b; border: 1.5px solid #fecaca; }
   </style>
 </head>
 <body>
@@ -137,7 +154,7 @@
         <path d="M19 12H5M12 5l-7 7 7 7"/>
       </svg>
     </button>
-    <span class="header-title">Nuevo Pedido</span>
+    <span class="header-title" id="header-title">Nuevo Pedido</span>
     <div style="width:30px"></div>
   </div>
 
@@ -178,7 +195,11 @@
 
     const btn = document.getElementById('btn-aceptar');
 
-    if (pedido.estado === 'cancelado') {
+    if (pedido.devolucion_estado) {
+      // Pedido con devolución: la acción está en el recuadro de devolución
+      document.getElementById('header-title').textContent = 'Devolución';
+      btn.style.display = 'none';
+    } else if (pedido.estado === 'cancelado') {
       btn.textContent = 'Cancelado';
       btn.disabled = true;
     } else if (pedido.estado !== 'pendiente') {
@@ -190,6 +211,7 @@
     const esRecoger = pedido.tipo_entrega === 'recoger';
 
     document.getElementById('content').innerHTML = `
+      ${htmlDevolucion(pedido)}
       <div class="info-row">
         <span class="info-label">No. de pedido</span>
         <span class="info-valor">${String(pedido.id).padStart(12, '0')}</span>
@@ -248,6 +270,57 @@
         </div>
       </div>
     `;
+  }
+
+  const MOTIVOS_DEVOLUCION = {
+    incompleto: 'Llegó incompleto',
+    mal_estado: 'Llegó en mal estado',
+    equivocado: 'Le llegó otro producto',
+    otro: 'Otro motivo'
+  };
+
+  // Recuadro con la solicitud de devolución; si está pendiente, con botones para responder
+  function htmlDevolucion(p) {
+    if (!p.devolucion_estado) return '';
+    const titulos = {
+      pendiente: 'El cliente solicitó una devolución',
+      aceptada: 'Devolución aceptada',
+      rechazada: 'Devolución rechazada'
+    };
+    let html = `
+      <div class="devolucion-box ${p.devolucion_estado}">
+        <div class="devolucion-titulo">${titulos[p.devolucion_estado]}</div>
+        <div class="devolucion-dato">Cliente: ${escapeHtml(p.cliente_nombre)} ${escapeHtml(p.cliente_apellidos)}</div>
+        <div class="devolucion-dato">Motivo: ${escapeHtml(MOTIVOS_DEVOLUCION[p.devolucion_motivo] || p.devolucion_motivo)}</div>
+        ${p.devolucion_comentario ? `<div class="devolucion-dato">Comentario: ${escapeHtml(p.devolucion_comentario)}</div>` : ''}
+        ${p.devolucion_respuesta ? `<div class="devolucion-dato">Tu respuesta: ${escapeHtml(p.devolucion_respuesta)}</div>` : ''}`;
+    if (p.devolucion_estado === 'pendiente') {
+      html += `
+        <textarea class="input-field devolucion-respuesta" id="respuesta-devolucion" maxlength="500"
+          placeholder="Mensaje para el cliente (opcional)"></textarea>
+        <div class="error-msg" id="error-devolucion" style="display:none"></div>
+        <div class="devolucion-btns">
+          <button class="btn btn-rechazar" onclick="responderDevolucion('rechazar')">Rechazar</button>
+          <button class="btn btn-green" onclick="responderDevolucion('aceptar')">Aceptar</button>
+        </div>`;
+    }
+    return html + '</div>';
+  }
+
+  async function responderDevolucion(accion) {
+    const texto = accion === 'aceptar'
+      ? '¿Aceptar la devolución? El pedido quedará como "Devuelto".'
+      : '¿Rechazar la devolución?';
+    if (!confirm(texto)) return;
+    document.querySelectorAll('.devolucion-btns .btn').forEach(b => b.disabled = true);
+    const respuesta = document.getElementById('respuesta-devolucion').value.trim();
+    const res = await apiPut(`/devoluciones/${pedidoData.devolucion_id}`, { accion, respuesta });
+    if (!res.ok) {
+      showError('error-devolucion', res.error || 'No se pudo responder la devolución');
+      document.querySelectorAll('.devolucion-btns .btn').forEach(b => b.disabled = false);
+      return;
+    }
+    await cargarPedido();
   }
 
   async function aceptarPedido() {
