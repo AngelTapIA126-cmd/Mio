@@ -72,18 +72,23 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// Conexión MySQL
-const db = mysql.createConnection({
+// Conexión MySQL con pool: si MySQL se reinicia o corta una conexión,
+// el pool la descarta y abre otra en la siguiente consulta (el servidor no se cae)
+const db = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'drivergo',
-  port: process.env.DB_PORT || 3306
+  port: process.env.DB_PORT || 3306,
+  waitForConnections: true,
+  connectionLimit: 10,
+  enableKeepAlive: true
 });
 
-db.connect(err => {
-  if (err) { console.error('❌ Error BD:', err); return; }
+db.getConnection((err, conn) => {
+  if (err) { console.error('❌ Error BD (¿está encendido MySQL?):', err.code || err.message); return; }
   console.log('✅ Base de datos MySQL conectada');
+  conn.release();
 });
 
 // Multer config - memoria, solo imágenes y con tamaño máximo
