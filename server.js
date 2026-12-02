@@ -1,7 +1,13 @@
-const express = require('express');
-const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+
+// En desarrollo, las variables se leen del archivo .env (no se sube a git).
+// En producción (Railway) no hay .env: las variables vienen de la plataforma.
+const ENV_FILE = path.join(__dirname, '.env');
+if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+
+const express = require('express');
+const cors = require('cors');
 const crypto = require('crypto');
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
