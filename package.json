@@ -11,6 +11,9 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20.12.0"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",
     "bcryptjs": "^3.0.3",
@@ -18,7 +21,6 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.1.1",
-    "mysql2": "^3.22.4",
-    "sqlite3": "^6.0.1"
+    "mysql2": "^3.22.4"
   }
 }

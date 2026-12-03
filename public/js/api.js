@@ -130,18 +130,20 @@ function getEstadoLabel(estado) {
     'en_camino': 'Pedido en camino',
     'listo_recoger': 'Listo para recoger',
     'entregado': 'Pedido entregado',
-    'cancelado': 'Cancelado'
+    'cancelado': 'Cancelado',
+    'devuelto': 'Pedido devuelto'
   };
   return map[estado] || estado;
 }
 // Abre un pedido del cliente en la pantalla que corresponde:
 // - domicilio sin repartidor todavía -> chat (ahí aparece "Visualizar proceso" cuando lo haya)
-// - entregado -> pantalla de entregado
+// - entregado o devuelto -> pantalla de entregado (ahí se pide/ve la devolución)
 // - lo demás -> seguimiento
 function abrirPedidoCliente(p) {
+  const terminado = ['entregado', 'devuelto'].includes(p.estado);
   const esperandoRepartidor = p.tipo_entrega !== 'recoger'
     && !Number(p.repartidor_asignado)
-    && !['cancelado', 'entregado'].includes(p.estado);
+    && !terminado && p.estado !== 'cancelado';
   if (esperandoRepartidor) {
     window.location.href = '/cliente/chat.html?pedido=' + p.id;
     return;
@@ -152,9 +154,9 @@ function abrirPedidoCliente(p) {
     tipo_entrega: p.tipo_entrega || 'domicilio',
     direccion: p.direccion_envio,
     negocio_nombre: p.negocio_nombre,
-    fecha: p.estado === 'entregado' ? p.updated_at : p.created_at
+    fecha: terminado ? (p.entregado_at || p.updated_at) : p.created_at
   }));
-  window.location.href = p.estado === 'entregado'
+  window.location.href = terminado
     ? '/cliente/pedido-entregado.html'
     : '/cliente/seguimiento.html';
 }

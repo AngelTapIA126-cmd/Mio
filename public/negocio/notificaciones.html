@@ -52,6 +52,14 @@
     .estado-en_camino { background: #dbeafe; color: #1e40af; }
     .estado-listo_recoger { background: #ffedd5; color: #9a3412; }
     .estado-entregado { background: #dcfce7; color: #14532d; }
+    .estado-cancelado { background: #fee2e2; color: #991b1b; }
+    .estado-devuelto { background: #e5e7eb; color: #374151; }
+    .estado-devolucion { background: #fee2e2; color: #991b1b; }
+
+    .pedido-card.devolucion {
+      border-left: 4px solid #dc2626;
+      background: #fef2f2;
+    }
 
     .btn-ver {
       padding: 8px 20px;
@@ -153,8 +161,11 @@
     'en_camino': 'En camino',
     'listo_recoger': 'Listo para recoger',
     'entregado': 'Entregado',
-    'cancelado': 'Cancelado'
+    'cancelado': 'Cancelado',
+    'devuelto': 'Devuelto'
   };
+
+  const devolucionPendiente = p => p.devolucion_estado === 'pendiente';
 
   function tiempoRelativo(fecha) {
     const diff = Math.floor((Date.now() - new Date(fecha)) / 1000);
@@ -180,17 +191,21 @@
 
   async function cargarPedidos() {
     const pedidos = await apiGet('/pedidos/negocio');
+    ultimosPedidos = pedidos;
     const list = document.getElementById('pedidos-list');
 
+    // Arriba: devoluciones por responder y pedidos nuevos
+    const devoluciones = pedidos.filter(devolucionPendiente);
     const pendientes = pedidos.filter(p => p.estado === 'pendiente');
-    const otros = pedidos.filter(p => p.estado !== 'pendiente');
-    const ordenados = [...pendientes, ...otros];
+    const otros = pedidos.filter(p => p.estado !== 'pendiente' && !devolucionPendiente(p));
+    const ordenados = [...devoluciones, ...pendientes, ...otros];
 
-    // Detectar nuevos pedidos pendientes
-    if (pendientes.length > ultimoConteo && ultimoConteo > 0) {
+    // Suena cuando llega un pedido nuevo o una devolución nueva
+    const porAtender = devoluciones.length + pendientes.length;
+    if (porAtender > ultimoConteo && ultimoConteo > 0) {
       sonar();
     }
-    ultimoConteo = pendientes.length;
+    ultimoConteo = porAtender;
 
     if (!ordenados.length) {
       list.innerHTML = `
@@ -204,19 +219,25 @@
     }
 
     list.innerHTML = ordenados.map(p => `
-      <div class="pedido-card ${p.estado === 'pendiente' ? 'nuevo' : ''}">
-        <div class="pedido-nombre">${p.cliente_nombre} ${p.cliente_apellidos}</div>
+      <div class="pedido-card ${devolucionPendiente(p) ? 'devolucion' : p.estado === 'pendiente' ? 'nuevo' : ''}">
+        <div class="pedido-nombre">${escapeHtml(p.cliente_nombre)} ${escapeHtml(p.cliente_apellidos)}</div>
         <div class="pedido-tiempo">${tiempoRelativo(p.created_at)} · ${p.tipo_entrega === 'recoger' ? 'Para recoger' : 'A domicilio'}</div>
-        <span class="pedido-estado estado-${p.estado}">${estadoLabels[p.estado] || p.estado}</span><br/>
-        <button class="btn-ver" style="margin-top:8px;" onclick="verPedido(${p.id}, '${p.estado}')">Ver pedido</button>
+        ${devolucionPendiente(p)
+          ? '<span class="pedido-estado estado-devolucion">Devolución solicitada</span>'
+          : `<span class="pedido-estado estado-${p.estado}">${estadoLabels[p.estado] || p.estado}</span>`}<br/>
+        <button class="btn-ver" style="margin-top:8px;" onclick="verPedido(${p.id})">${devolucionPendiente(p) ? 'Revisar devolución' : 'Ver pedido'}</button>
       </div>
     `).join('');
   }
 
-  // Pedidos nuevos o cancelados abren el detalle; los ya aceptados van directo al proceso
-  function verPedido(id, estado) {
+  let ultimosPedidos = [];
+
+  // Pedidos nuevos, cancelados o con devolución abren el detalle; los ya aceptados van directo al proceso
+  function verPedido(id) {
+    const p = ultimosPedidos.find(x => x.id === id);
+    if (!p) return;
     localStorage.setItem('pedido_negocio', id);
-    const verDetalle = estado === 'pendiente' || estado === 'cancelado';
+    const verDetalle = ['pendiente', 'cancelado', 'devuelto'].includes(p.estado) || p.devolucion_estado;
     window.location.href = verDetalle ? '/negocio/detalle-pedido.html' : '/negocio/proceso-pedido.html';
   }
 

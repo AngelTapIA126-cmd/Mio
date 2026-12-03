@@ -38,6 +38,14 @@
     .badge-listo_recoger { background: #ffedd5; color: #9a3412; }
     .badge-entregado { background: #dcfce7; color: #14532d; }
     .badge-cancelado { background: #fee2e2; color: #991b1b; }
+    .badge-devuelto { background: #e5e7eb; color: #374151; }
+
+    .pedido-devolucion {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 6px;
+      color: #6b21a8;
+    }
 
     .pedido-titulo {
       font-family: 'Poppins', sans-serif;
@@ -133,8 +141,17 @@
     'en_camino': 'En camino',
     'listo_recoger': 'Listo para recoger',
     'entregado': 'Entregado',
-    'cancelado': 'Cancelado'
+    'cancelado': 'Cancelado',
+    'devuelto': 'Devuelto'
   };
+
+  // Línea extra en la tarjeta cuando hay una devolución pendiente o rechazada
+  // (si se aceptó, el propio estado ya dice "Devuelto")
+  function textoDevolucion(p) {
+    if (p.devolucion_estado === 'pendiente') return 'Devolución en revisión';
+    if (p.devolucion_estado === 'rechazada') return 'Devolución rechazada';
+    return '';
+  }
 
   let ultimosPedidos = [];
 
@@ -159,8 +176,9 @@
     list.innerHTML = pedidos.map(p => `
       <div class="pedido-card" onclick="verSeguimiento(${p.id})">
         <span class="pedido-badge badge-${p.estado}">${estadoLabels[p.estado] || p.estado}</span>
-        <div class="pedido-titulo">${p.estado === 'entregado' ? 'Entregado el ' + formatDate(p.updated_at) : 'Pedido #' + String(p.id).padStart(12, '0')}</div>
-        <div class="pedido-sub">${p.negocio_nombre} · $${parseFloat(p.total).toFixed(2)}</div>
+        <div class="pedido-titulo">${p.estado === 'entregado' ? 'Entregado el ' + formatDate(p.entregado_at || p.updated_at) : 'Pedido #' + String(p.id).padStart(12, '0')}</div>
+        <div class="pedido-sub">${escapeHtml(p.negocio_nombre)} · $${parseFloat(p.total).toFixed(2)}</div>
+        ${textoDevolucion(p) ? `<div class="pedido-devolucion">${textoDevolucion(p)}</div>` : ''}
       </div>
     `).join('');
   }

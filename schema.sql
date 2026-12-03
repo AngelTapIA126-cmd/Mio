@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
   tipo_entrega ENUM('domicilio','recoger') NOT NULL DEFAULT 'domicilio',
   repartidor_asignado TINYINT(1) NOT NULL DEFAULT 0,
   repartidor_asignado_at DATETIME NULL,
+  entregado_at DATETIME NULL,
   direccion_envio VARCHAR(255) NULL,
   tipo_pago VARCHAR(20) DEFAULT 'efectivo',
   subtotal DECIMAL(10,2) NOT NULL,
@@ -64,6 +65,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
   -- domicilio: pendiente > recibido > buscando_repartidor > en_proceso > en_camino > entregado
   -- recoger:   pendiente > recibido > en_proceso > listo_recoger > entregado
   -- cualquiera puede terminar en 'cancelado'
+  -- un pedido entregado pasa a 'devuelto' si el negocio acepta su devolución
   estado VARCHAR(30) DEFAULT 'pendiente',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -79,6 +81,20 @@ CREATE TABLE IF NOT EXISTS pedido_items (
   precio_unitario DECIMAL(10,2) NOT NULL,
   FOREIGN KEY (pedido_id) REFERENCES pedidos(id),
   FOREIGN KEY (producto_id) REFERENCES productos(id)
+) ENGINE=InnoDB;
+
+-- Solicitudes de devolución (máx. 20 min después de entregado; las responde el negocio)
+CREATE TABLE IF NOT EXISTS devoluciones (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  pedido_id INT NOT NULL UNIQUE,
+  -- incompleto | mal_estado | equivocado | otro
+  motivo VARCHAR(30) NOT NULL,
+  comentario VARCHAR(500) NULL,
+  estado ENUM('pendiente','aceptada','rechazada') NOT NULL DEFAULT 'pendiente',
+  respuesta VARCHAR(500) NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  respondida_at DATETIME NULL,
+  FOREIGN KEY (pedido_id) REFERENCES pedidos(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS banners (

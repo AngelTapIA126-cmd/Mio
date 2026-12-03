@@ -195,10 +195,10 @@
 
     document.getElementById('perfil-header').innerHTML = `
       ${perfil.imagen
-        ? `<img src="${getImageUrl(perfil.imagen)}" class="perfil-avatar"/>`
+        ? `<img src="${escapeHtml(getImageUrl(perfil.imagen))}" class="perfil-avatar"/>`
         : `<div class="perfil-avatar-placeholder">🏪</div>`}
-      <div class="perfil-nombre">${perfil.nombre}</div>
-      <span class="perfil-tipo">${perfil.tipo}</span>
+      <div class="perfil-nombre">${escapeHtml(perfil.nombre)}</div>
+      <span class="perfil-tipo">${escapeHtml(perfil.tipo)}</span>
       <div class="perfil-since">Miembro desde ${formatDate(perfil.created_at)}</div>
     `;
 
@@ -212,7 +212,7 @@
         </div>
         <div class="info-content">
           <div class="info-label">Nombre del negocio</div>
-          <div class="info-valor">${perfil.nombre}</div>
+          <div class="info-valor">${escapeHtml(perfil.nombre)}</div>
         </div>
       </div>
 
@@ -224,7 +224,7 @@
         </div>
         <div class="info-content">
           <div class="info-label">Teléfono</div>
-          <div class="info-valor">${perfil.telefono}</div>
+          <div class="info-valor">${escapeHtml(perfil.telefono)}</div>
         </div>
       </div>
 
@@ -237,7 +237,7 @@
         </div>
         <div class="info-content">
           <div class="info-label">Dirección</div>
-          <div class="info-valor">${perfil.direccion}</div>
+          <div class="info-valor">${escapeHtml(perfil.direccion)}</div>
         </div>
       </div>
 

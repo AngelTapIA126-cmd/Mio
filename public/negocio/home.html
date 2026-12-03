@@ -234,7 +234,8 @@
   async function verificarPedidosPendientes() {
     try {
       const pedidos = await apiGet('/pedidos/negocio');
-      const pendientes = pedidos.filter(p => p.estado === 'pendiente').length;
+      // Pedidos nuevos + devoluciones por responder
+      const pendientes = pedidos.filter(p => p.estado === 'pendiente' || p.devolucion_estado === 'pendiente').length;
       const badge = document.getElementById('badge-pedidos');
       if (pendientes > 0) {
         badge.style.display = 'flex';
@@ -260,10 +261,10 @@
     grid.innerHTML = prods.map(p => `
       <div class="prod-card">
         ${p.imagen
-          ? `<img src="${getImageUrl(p.imagen)}" class="prod-img" onerror="this.style.display='none'">`
+          ? `<img src="${escapeHtml(getImageUrl(p.imagen))}" class="prod-img" onerror="this.style.display='none'">`
           : `<div class="prod-img-placeholder">🛒</div>`}
         <div class="prod-info">
-          <div class="prod-name">${p.nombre}</div>
+          <div class="prod-name">${escapeHtml(p.nombre)}</div>
           <div class="prod-price">$${parseFloat(p.precio).toFixed(2)}</div>
           <div class="prod-btns">
             <button class="btn-editar" onclick="editar(${p.id})">Editar</button>

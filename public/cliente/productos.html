@@ -236,10 +236,10 @@
       return `
         <div class="prod-card" id="card-${p.id}">
           ${p.imagen
-            ? `<img src="${getImageUrl(p.imagen)}" class="prod-img" onerror="this.style.display='none'">`
+            ? `<img src="${escapeHtml(getImageUrl(p.imagen))}" class="prod-img" onerror="this.style.display='none'">`
             : `<div class="prod-img-placeholder">🛒</div>`}
           <div class="prod-info">
-            <div class="prod-name">${p.nombre}</div>
+            <div class="prod-name">${escapeHtml(p.nombre)}</div>
             <div class="prod-price">$${parseFloat(p.precio).toFixed(2)}</div>
             <div class="qty-control">
               <button class="qty-btn" onclick="cambiarCantidadLocal(${p.id}, -1)">−</button>
@@ -247,7 +247,7 @@
               <button class="qty-btn" onclick="cambiarCantidadLocal(${p.id}, 1)">+</button>
             </div>
             <button class="btn-agregar ${enCarrito ? 'en-carrito' : ''}"
-              onclick="agregarAlCarrito(${p.id}, '${p.nombre}', ${p.precio}, ${negocio.id}, '${negocio.nombre}', '${p.imagen || ''}')">
+              onclick="agregarAlCarrito(${p.id})">
               ${enCarrito ? '✓ En carrito' : 'Agregar al carrito'}
             </button>
           </div>
@@ -265,7 +265,11 @@
     if (el) el.textContent = cantidadesLocales[id];
   }
 
-  function agregarAlCarrito(id, nombre, precio, negocio_id, negocio_nombre, imagen) {
+  function agregarAlCarrito(id) {
+    const prod = todosProductos.find(p => p.id === id);
+    if (!prod) return;
+    const nombre = prod.nombre, precio = Number(prod.precio), imagen = prod.imagen || '';
+    const negocio_id = negocio.id, negocio_nombre = negocio.nombre;
     if (carrito.length > 0 && carrito[0].negocio_id !== negocio_id) {
       if (!confirm('Tu carrito tiene productos de otro negocio. ¿Deseas vaciarlo y agregar este?')) return;
       carrito = [];

@@ -290,11 +290,11 @@
       ${carrito.map(item => `
         <div class="item-row">
           ${item.imagen
-            ? `<img src="${getImageUrl(item.imagen)}" class="item-img" onerror="this.outerHTML='<div class=\\'item-img-placeholder\\'>🛒</div>'">`
+            ? `<img src="${escapeHtml(getImageUrl(item.imagen))}" class="item-img" onerror="this.outerHTML='<div class=\\'item-img-placeholder\\'>🛒</div>'">`
             : `<div class="item-img-placeholder">🛒</div>`}
           <div class="item-info">
-            <span class="item-negocio">${item.negocio_nombre}</span>
-            <span class="item-nombre">${item.nombre}</span>
+            <span class="item-negocio">${escapeHtml(item.negocio_nombre)}</span>
+            <span class="item-nombre">${escapeHtml(item.nombre)}</span>
             <span class="item-desc">Cantidad: ${item.cantidad}</span>
           </div>
           <span class="item-precio">$${(item.precio * item.cantidad).toFixed(2)}</span>

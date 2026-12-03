@@ -312,7 +312,7 @@
     if (!banners.length) return;
     let idx = 0;
     wrap.innerHTML = banners.map((b, i) => `
-      <img src="${getImageUrl(b.imagen)}"
+      <img src="${escapeHtml(getImageUrl(b.imagen))}"
         style="width:100%;height:100%;object-fit:cover;display:${i === 0 ? 'block' : 'none'};"
         id="banner-${i}"/>
     `).join('');
@@ -334,13 +334,13 @@
     }
     if (!prods.length) { cont.innerHTML = '<p style="padding:10px 0;color:#6b7280;font-size:13px;">Sin productos aún</p>'; return; }
     cont.innerHTML = prods.map(p => `
-      <div class="prod-card-sm" onclick="verProductos(${p.negocio_id}, '${p.negocio_nombre}')">
+      <div class="prod-card-sm" data-nombre="${escapeHtml(p.negocio_nombre)}" onclick="verProductos(${p.negocio_id}, this.dataset.nombre)">
         ${p.imagen
-          ? `<img src="${getImageUrl(p.imagen)}" class="prod-img-sm">`
+          ? `<img src="${escapeHtml(getImageUrl(p.imagen))}" class="prod-img-sm">`
           : `<div class="prod-img-placeholder-sm">🛒</div>`}
         <div class="prod-info-sm">
-          <div class="prod-negocio-sm">${p.negocio_nombre}</div>
-          <div class="prod-name-sm">${p.nombre}</div>
+          <div class="prod-negocio-sm">${escapeHtml(p.negocio_nombre)}</div>
+          <div class="prod-name-sm">${escapeHtml(p.nombre)}</div>
           <div class="prod-price-sm">$${parseFloat(p.precio).toFixed(2)}</div>
         </div>
       </div>
